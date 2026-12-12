@@ -20,3 +20,4 @@ jobs:
       # The tests use a stand-in for the model, so they need no key.
       - run: python -m unittest -v
       - run: python evals/run.py
+      - run: python evals/conditions.py

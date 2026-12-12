@@ -57,10 +57,20 @@ If a safety filter declines a request, the API retries it on another Claude mode
 | Right answers flagged | 23 of 26 | not yet run |
 | Exact verdict | 19 of 68 | not yet run |
 
-The rules approve nothing wrong here mainly because they approve almost nothing. Claude wrote both the cases and their labels, and no person has reviewed them yet. Treat these as a regression check, not a forecast for real customers.
+The rules approve nothing wrong here mainly because they approve almost nothing. They do worse on a harder test: [evals/conditions.py](evals/conditions.py) repeats a benefit but drops the condition the policy attaches to it.
+
+| Dropped conditions approved by the rules | Result |
+| --- | --- |
+| Phrasings seen while writing the rules | 0 of 264 |
+| New phrasings, written afterwards | **68 of 320 (21%)** |
+
+Use the second number. The misses are sentences such as “Others pay full price”, which limit an offer only through their meaning. **Don't let the offline rules approve answers without a person checking.**
+
+Claude wrote both the cases and their labels, and no person has reviewed them yet. Treat these as a regression check, not a forecast for real customers.
 
 ```sh
 python3 evals/run.py                                     # offline rules
+python3 evals/conditions.py                              # dropped conditions
 python3 evals/run.py --model --split dev                 # while changing the prompt
 python3 evals/run.py --model --split held_out --repeat 3 # final number
 ```
@@ -79,13 +89,13 @@ The table describes the offline rules. The model uses the same four verdicts but
 | `unsupported` | Neither rule matched, or the answer left out a condition. The claim may be true, unrelated, or phrased differently. |
 | `conflicting` | The policy both supports and contradicts the claim. The result includes both excerpts. |
 
-[grounded.py](grounded.py) splits on sentence endings, newlines and semicolons. It splits some clauses joined by “and” or “but” when both sides look independent and nothing in the sentence looks like a condition. Real questions are skipped, but an answer that says “Did you know we accept exchanges?” is checked as a statement. An empty answer returns an empty list.
+[rules.py](rules.py) splits on sentence endings, newlines and semicolons. It splits some clauses joined by “and” or “but” when both sides look independent and nothing in the sentence looks like a condition. Real questions are skipped, but an answer that says “Did you know we accept exchanges?” is checked as a statement. An empty answer returns an empty list.
 
 Matching ignores case, extra whitespace, bullets, bold markers and final periods or exclamation marks. It also handles common contractions, prices like `$5.00` and time ranges like `3–5 days`. I kept the whole claim as the unit of comparison because dropping one word like “unopened” can change who qualifies for a return.
 
 ## Conditions
 
-A limiting heading such as “Premium members only” applies to the lines below it. A follow-up such as “This applies only to members” applies to the sentence before it. If an answer repeats the benefit without the condition, the verdict is `unsupported` and the evidence quotes both.
+This is how the offline rules handle conditions. A limiting heading or question, such as “Premium members only” or “What do students get?”, applies to the lines below it. A sentence limits the one before it if it points back (“This applies to members”), uses a limiting word (“Terms apply”) or is a fragment (“Not in Alaska”). If an answer repeats the benefit without the condition, the verdict is `unsupported` and the evidence quotes both.
 
 ```text
 [unsupported] Shipping is free.
@@ -93,7 +103,7 @@ A limiting heading such as “Premium members only” applies to the lines below
   Policy: Shipping is free.
 ```
 
-Headings made only of common topic words, such as “Shipping policy”, add no condition. Any other heading does. An unusual but harmless heading can therefore turn a correct answer into `unsupported`. I chose that over approving a benefit for the wrong customers.
+Headings made only of common topic words, such as “Shipping policy”, add no condition. Any other heading does. A harmless heading or follow-up, such as “It takes 3 days”, can therefore turn a correct answer into `unsupported`. I chose that over approving a benefit for the wrong customers.
 
 ## Checking omissions
 
@@ -117,7 +127,7 @@ The model can still be wrong, so the quotes are there for a person to check. The
 
 The rules miss paraphrases. “We cover postage” gets `unsupported` against “Shipping is free.” They also miss opposites that don't use “not”, such as “We never accept returns.”
 
-Conditions are found by wording, so an unusual one can slip through and produce a wrong `supported`. FAQ questions in a policy are ignored, so “What do Premium members get?” followed by “Shipping is free.” loses its condition.
+Conditions are found by wording, so about one in five unfamiliar ones slips through and produces a wrong `supported`.
 
 Any different duration counts as a contradiction. “Within 14 days” contradicts a 30-day policy even though a 14-day return would be allowed.
 
