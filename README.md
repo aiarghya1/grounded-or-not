@@ -23,6 +23,8 @@ Mixed
 
 The policy sets a price. It says nothing about pickup. A single verdict for the whole answer would hide that distinction.
 
+Try the [web demo](https://aiarghya1.github.io/grounded-or-not/), or run `python3 -m http.server` in this folder and open `http://localhost:8000`. [index.html](index.html) compares the rules with recorded Claude verdicts. It also runs [rules.py](rules.py) on your own text in the browser.
+
 Pass two strings or two UTF-8 files to get JSON. In Python, `grounded.check(reference, answer)` returns the same list of dictionaries.
 
 ```sh
