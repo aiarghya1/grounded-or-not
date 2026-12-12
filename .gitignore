@@ -4,3 +4,7 @@ __pycache__/
 .env
 .env.*
 .DS_Store
+
+# Real customer text and run output stay out of the repository.
+evals/private/
+evals/results/

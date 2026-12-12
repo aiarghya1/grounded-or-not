@@ -1,6 +1,8 @@
 # Grounded or not
 
-A small offline checker for short English support policies. It breaks an answer into claims and quotes the policy text that supports or contradicts each one. It uses only the Python 3.9+ standard library.
+Checks a support answer against a company policy. It breaks the answer into claims and quotes the policy text that supports or contradicts each one.
+
+There are two checkers. The default uses word rules, runs offline and needs only Python 3.9+. The other asks a Claude model to compare meaning, so it can handle rewording. It needs an API account and sends both texts to Anthropic.
 
 ## Try it
 
@@ -28,7 +30,47 @@ python3 grounded.py 'We do not accept exchanges.' 'We accept exchanges.'
 python3 grounded.py --files policy.txt answer.txt
 ```
 
+## Check by meaning
+
+```sh
+python3 -m pip install -r requirements-model.txt
+ant auth login   # or set ANTHROPIC_API_KEY
+python3 grounded.py --model --files policy.txt answer.txt
+```
+
+In Python, call `judge.check(reference, answer)`. [judge.py](judge.py) sends the whole policy, so headings, exceptions and FAQ questions count. Code then checks the reply:
+
+- Every sentence must be judged. Sentences that claim nothing appear as `no_claim`.
+- A quote that isn't in the policy is dropped. A verdict left with no quote becomes `unsupported`.
+- Numbers in the claim that aren't in the quotes are listed in `unmatched_numbers`. “Your $35 order” can be fine, so this doesn't change the verdict.
+- A refused, cut-off or malformed reply raises an error. It never counts as approval.
+
+If a safety filter declines a request, the API retries it on another Claude model. Remove `fallbacks` and `betas` in `judge.py` to turn that off.
+
+## Measured results
+
+[evals/cases.jsonl](evals/cases.jsonl) has 68 labelled answers for eight invented policies. Four policies are marked `held_out`: leave them alone while changing the prompt, then use them for the final number.
+
+| All 68 answers | Offline rules | Model |
+| --- | --- | --- |
+| Wrong answers approved | 0 of 42 | not yet run |
+| Right answers flagged | 23 of 26 | not yet run |
+| Exact verdict | 19 of 68 | not yet run |
+
+The rules approve nothing wrong here mainly because they approve almost nothing. Claude wrote both the cases and their labels, and no person has reviewed them yet. Treat these as a regression check, not a forecast for real customers.
+
+```sh
+python3 evals/run.py                                     # offline rules
+python3 evals/run.py --model --split dev                 # while changing the prompt
+python3 evals/run.py --model --split held_out --repeat 3 # final number
+```
+
+To use real answers, put a file in the same format in `evals/private/`, with its policies beside it, and pass `--cases evals/private/cases.jsonl`. Git ignores that folder. Remove personal details first, because `--model` sends the text to the API.
+
 ## How to read a verdict
+
+The table describes the offline rules. The model uses the same four verdicts but judges by meaning.
+
 
 | Verdict | What the checker found |
 | --- | --- |
@@ -69,7 +111,9 @@ An entry with several sentences counts as stated only when the answer includes a
 
 ## Tests and limits
 
-Run `python3 -m unittest -v` to check the examples, evidence quotes, omitted conditions, changed prices and durations, negation, formatting and conflicting policies.
+The tests need no key or network. Run `python3 -m unittest -v` to check the examples, evidence quotes, omitted conditions, changed prices and durations, negation, formatting and conflicting policies.
+
+The model can still be wrong, so the quotes are there for a person to check. The remaining limits apply to the offline rules.
 
 The rules miss paraphrases. “We cover postage” gets `unsupported` against “Shipping is free.” They also miss opposites that don't use “not”, such as “We never accept returns.”
 
@@ -77,4 +121,4 @@ Conditions are found by wording, so an unusual one can slip through and produce 
 
 Any different duration counts as a contradiction. “Within 14 days” contradicts a 30-day policy even though a 14-day return would be allowed.
 
-Next I'd label a set of real answers and measure wrong `supported` verdicts separately, since a mistaken promise of free shipping matters more than a missed paraphrase.
+Next I'd add real answers labelled by a person. I'd watch wrong approvals most closely, since a mistaken promise of free shipping matters more than a missed paraphrase.
