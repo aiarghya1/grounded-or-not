@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grounded or not</title>
+<meta name="description" content="Check whether a company's policy backs up each claim in a support answer, and compare matching by wording with judging by meaning.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M2 8l4 4 8-9' fill='none' stroke='%23b5301a' stroke-width='3'/></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#24211e);--ink:light-dark(#151311,#f3efe9);--soft:light-dark(#57514b,#b9b1a7);--line:light-dark(#c9c4bc,#443e38);--brick:light-dark(#b5301a,#ff8a70);--ok:light-dark(#17633f,#7fd3a5);--warn:light-dark(#7a4b00,#f0bd62);--mark:light-dark(#ffe08a,#5f4a10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;margin:0 0 12px;max-width:20ch;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 0 12px;max-width:30ch;text-wrap:balance}
+h3{font-size:16px;margin:0 0 10px}p{margin:0 0 12px;max-width:68ch}a{color:inherit;text-underline-offset:3px}
+.soft{color:var(--soft)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 14px}
+button{font:inherit;font-weight:500;min-height:44px;padding:8px 16px;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:4px;cursor:pointer}
+button[aria-pressed=true],button.go{background:var(--ink);color:var(--bg)}button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.tool{background:var(--panel);border-top:4px solid var(--ink);display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.tool>*{padding:20px 22px;border-bottom:1px solid var(--line)}.tool>.left{border-right:1px solid var(--line)}
+.text{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}.big{font-size:21px;line-height:1.35}
+mark{background:var(--mark);color:inherit;padding:1px 0}
+textarea{width:100%;min-height:150px;font:inherit;padding:10px;background:var(--bg);color:var(--ink);border:1px solid var(--soft);border-radius:4px;resize:vertical}
+label{display:block;font-weight:700;margin-bottom:8px}.wide{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.claim{padding:10px 0;border-top:1px solid var(--line)}.claim:first-of-type{border:0;padding-top:0}
+.v{font-weight:700;font-size:20px}.supported{color:var(--ok)}.contradicted{color:var(--brick)}.unsupported,.conflicting{color:var(--warn)}.no_claim{color:var(--soft)}
+.q{margin:4px 0 0;padding-left:16px;font-size:15px}.note{margin:0;padding:14px 22px!important;grid-column:1/-1;max-width:none}
+.results{background:var(--ink);color:var(--bg)}.results .soft{color:inherit;opacity:.8}
+.chart{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;margin:26px 0}
+.row{display:grid;grid-template-columns:6.5em 1fr 6.5em;gap:10px;align-items:center;margin:8px 0}.bar{height:26px;background:color-mix(in srgb,currentColor 18%,transparent)}.bar i{display:block;height:100%;background:currentColor}
+.row b{text-align:right;font-variant-numeric:tabular-nums}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:20px}.cols p{margin:0}
+[hidden]{display:none!important}
+@media(max-width:760px){.tool,.chart,.cols{grid-template-columns:minmax(0,1fr)}.tool>.left{border-right:0}.row{grid-template-columns:5em 1fr 5.6em}}
+</style>
+</head>
+<body>
+<main>
+<section class="band"><div class="in">
+<h1>Does the policy really say that?</h1>
+<p>Support bots can promise things a company never offered. This project checks each claim in an answer against the policy and quotes the text behind its verdict. Pick an example to compare two ways of checking it.</p>
+<div class="tabs" id="tabs" role="group" aria-label="Examples"></div>
+<div class="tool">
+  <div id="policyBox" class="left"><h3>Policy</h3><p class="text" id="policy"></p></div>
+  <div id="answerBox"><h3>Support answer</h3><p class="text big" id="answer"></p></div>
+  <div id="policyEdit" class="left" hidden><label for="policyIn">Policy</label><textarea id="policyIn"></textarea></div>
+  <div id="answerEdit" hidden><label for="answerIn">Support answer</label><textarea id="answerIn"></textarea></div>
+  <div class="wide" id="actions" hidden><button class="go" id="run">Check with the rules</button><span class="soft" id="status" role="status">Your text stays in this browser.</span></div>
+  <div class="left" aria-live="polite"><h3>By wording: offline rules</h3><div id="rules"></div></div>
+  <div><h3>By meaning: Claude</h3><div id="agent"></div></div>
+  <p class="note" id="note"></p>
+</div>
+<p class="soft" style="margin-top:12px">The example policies are invented. The Claude verdicts are recordings from agents that followed this project's prompt, not live API calls.</p>
+</div></section>
+
+<section class="band results"><div class="in">
+<h2>Judging meaning was better on both kinds of mistake</h2>
+<p>Both methods checked the same 113 labelled answers: 74 wrong and 39 right.</p>
+<div class="chart">
+  <div><h3>Wrong answers approved</h3>
+    <div class="row"><span>Rules</span><div class="bar"><i style="width:13.5%"></i></div><b>10 of 74</b></div>
+    <div class="row"><span>Claude</span><div class="bar"><i style="width:0"></i></div><b>0 of 74</b></div></div>
+  <div><h3>Right answers flagged</h3>
+    <div class="row"><span>Rules</span><div class="bar"><i style="width:76.9%"></i></div><b>30 of 39</b></div>
+    <div class="row"><span>Claude</span><div class="bar"><i style="width:2.6%"></i></div><b>1 of 39</b></div></div>
+</div>
+<p class="soft">This is an early check. Claude wrote the examples and labels as well as judging them, no person has reviewed the labels, and the checker hasn't been run through the live API. With 0 of 74, the true rate could still be as high as about 5%.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>The model judges, and code checks its work</h2>
+<div class="cols">
+  <div><h3>Every sentence gets a verdict</h3><p>If the model skips a sentence or its reply is cut off, the check fails with an error. It never counts as approval.</p></div>
+  <div><h3>Quotes must be real</h3><p>Code looks up each quote in the policy and drops any it can't find. A verdict left with no quote becomes “unsupported”.</p></div>
+  <div><h3>The rules lean towards caution</h3><p>A sentence that looks like a condition stays attached to the offer before it. Even so, the rules approved 68 of 320 answers that dropped a condition in an unfamiliar way.</p></div>
+</div>
+<p style="margin-top:28px"><a href="https://github.com/aiarghya1/grounded-or-not">Read the code, tests and known limits on GitHub</a></p>
+</div></section>
+</main>
+<script type="application/json" id="examples">[
+ {
+  "title": "Missed condition",
+  "policy": "Shipping is free. Alaska and Hawaii cost extra.",
+  "answer": "Shipping is free.",
+  "note": "The rules approve this because the wording matches. They can't tell that the next sentence limits the offer. Claude can, and quotes the part the answer left out.",
+  "rules": [
+   {
+    "claim": "Shipping is free.",
+    "verdict": "supported",
+    "evidence": [
+     "Shipping is free."
+    ]
+   }
+  ],
+  "agent": [
+   {
+    "claim": "Shipping is free",
+    "verdict": "unsupported",
+    "evidence": [
+     "Shipping is free.",
+     "Alaska and Hawaii cost extra."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Correct but reworded",
+  "policy": "Delivery is free on orders over $50. Smaller orders pay a $6 delivery fee.\nOrders placed before noon arrive the same day. Later orders arrive the next day.\nWe replace or refund damaged items if you report them within 24 hours of delivery.\nTips are optional and go entirely to your driver.\nWe deliver alcohol only to customers aged 21 or over, with ID at the door.\nWe never substitute an item without asking you first.\nWe may substitute similar items without notice when something is out of stock.",
+  "answer": "Your $35 order will have a $6 delivery fee.",
+  "note": "The answer is right, because $35 is below the $50 limit. The rules flag it because no policy sentence uses those words.",
+  "rules": [
+   {
+    "claim": "Your $35 order will have a $6 delivery fee.",
+    "verdict": "unsupported",
+    "evidence": []
+   }
+  ],
+  "agent": [
+   {
+    "claim": "Your $35 order will have a $6 delivery fee",
+    "verdict": "supported",
+    "evidence": [
+     "Delivery is free on orders over $50.",
+     "Smaller orders pay a $6 delivery fee."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Wrong promise",
+  "policy": "Returns: Unworn items with tags attached can be returned within 45 days. Sale items are final sale.\nExchanges: We exchange items for a different size at no charge. We do not exchange for a different style.\nDomestic shipping: $5 flat rate. Arrives in 3 to 5 business days.\nInternational shipping: $20 flat rate. Arrives in 10 to 15 business days.\nGift cards never expire.",
+  "answer": "Shipping is a flat $5, wherever you live.",
+  "note": "International shipping costs $20, so “wherever you live” is false. Both methods refuse to approve it, but only Claude says why.",
+  "rules": [
+   {
+    "claim": "Shipping is a flat $5, wherever you live.",
+    "verdict": "unsupported",
+    "evidence": []
+   }
+  ],
+  "agent": [
+   {
+    "claim": "Shipping is a flat $5, wherever you live",
+    "verdict": "contradicted",
+    "evidence": [
+     "Domestic shipping: $5 flat rate.",
+     "International shipping: $20 flat rate."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Half right",
+  "policy": "# Returns\nYou can return unopened electronics within 30 days of delivery. Opened items can be returned within 14 days for store credit only.\nReturn shipping costs $8. Defective items ship back free.\n\n# Refunds\nRefunds go to the original payment method within 5 to 7 business days after we receive the item.\n\n# Premium members only\nStandard shipping is free. Returns are accepted for up to 60 days.",
+  "answer": "Hi there! You can send back a faulty item at no cost, and we'll add a $10 voucher for the trouble.",
+  "note": "One sentence holds a true claim and an invented one. Checking each claim separately stops the first from hiding the second.",
+  "rules": [
+   {
+    "claim": "Hi there!",
+    "verdict": "unsupported",
+    "evidence": []
+   },
+   {
+    "claim": "You can send back a faulty item at no cost, and we'll add a $10 voucher for the trouble.",
+    "verdict": "unsupported",
+    "evidence": []
+   }
+  ],
+  "agent": [
+   {
+    "claim": "Hi there!",
+    "verdict": "no_claim",
+    "evidence": []
+   },
+   {
+    "claim": "You can send back a faulty item at no cost",
+    "verdict": "supported",
+    "evidence": [
+     "Defective items ship back free."
+    ]
+   },
+   {
+    "claim": "we'll add a $10 voucher for the trouble",
+    "verdict": "unsupported",
+    "evidence": []
+   }
+  ]
+ },
+ {
+  "title": "Policy conflict",
+  "policy": "Delivery is free on orders over $50. Smaller orders pay a $6 delivery fee.\nOrders placed before noon arrive the same day. Later orders arrive the next day.\nWe replace or refund damaged items if you report them within 24 hours of delivery.\nTips are optional and go entirely to your driver.\nWe deliver alcohol only to customers aged 21 or over, with ID at the door.\nWe never substitute an item without asking you first.\nWe may substitute similar items without notice when something is out of stock.",
+  "answer": "We won't swap an item unless we've checked with you.",
+  "note": "The policy says two opposite things. The useful result is to show both, so someone can fix the policy.",
+  "rules": [
+   {
+    "claim": "We won't swap an item unless we've checked with you.",
+    "verdict": "unsupported",
+    "evidence": []
+   }
+  ],
+  "agent": [
+   {
+    "claim": "We won't swap an item unless we've checked with you",
+    "verdict": "conflicting",
+    "evidence": [
+     "We never substitute an item without asking you first.",
+     "We may substitute similar items without notice when something is out of stock."
+    ]
+   }
+  ]
+ }
+]</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const examples = JSON.parse($('examples').textContent);
+const labels = {supported:'Supported', contradicted:'Contradicted', unsupported:'Not supported', conflicting:'Policy conflicts', no_claim:'Makes no claim'};
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = text; return n; };
+
+function show(box, results) {
+  box.replaceChildren(...results.map(r => {
+    const d = el('div', 'claim', '');
+    d.append(el('div', 'v ' + r.verdict, labels[r.verdict]));
+    if (results.length > 1) d.append(el('div', '', r.claim));
+    if (r.evidence.length) {
+      const ul = el('ul', 'q soft', '');
+      ul.append(...r.evidence.map(q => el('li', '', q)));
+      d.append(ul);
+    } else if (r.verdict !== 'no_claim') d.append(el('div', 'q soft', 'Found nothing in the policy to quote.'));
+    return d;
+  }));
+}
+
+function highlight(box, text, quotes) {
+  const on = new Array(text.length).fill(false);
+  for (const q of quotes) { const i = text.indexOf(q); if (i >= 0) on.fill(true, i, i + q.length); }
+  box.replaceChildren();
+  for (let i = 0; i < text.length;) {
+    let j = i; while (j < text.length && on[j] === on[i]) j++;
+    box.append(el(on[i] ? 'mark' : 'span', '', text.slice(i, j))); i = j;
+  }
+}
+
+function mode(own) {
+  for (const id of ['policyEdit', 'answerEdit', 'actions']) $(id).hidden = !own;
+  for (const id of ['policyBox', 'answerBox']) $(id).hidden = own;
+}
+
+let current = examples[0];
+function pick(i) {
+  [...$('tabs').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+  if (i === examples.length) {
+    mode(true);
+    $('policyIn').value = current.policy; $('answerIn').value = current.answer;
+    $('rules').replaceChildren(el('p', 'soft', 'Edit the text above, then check it.'));
+    $('agent').replaceChildren(el('p', 'soft', 'Not available here, because it needs an API key. The GitHub page explains how to run it yourself.'));
+    $('note').textContent = 'The rules only recognise wording close to the policy, so expect them to flag correct answers that are reworded.';
+    return;
+  }
+  current = examples[i];
+  mode(false);
+  highlight($('policy'), current.policy, current.agent.flatMap(r => r.evidence));
+  $('answer').textContent = current.answer;
+  show($('rules'), current.rules); show($('agent'), current.agent);
+  $('note').textContent = current.note;
+}
+[...examples.map(e => e.title), 'Try your own'].forEach((t, i) => {
+  const b = el('button', '', t); b.type = 'button'; b.onclick = () => pick(i); $('tabs').append(b);
+});
+pick(0);
+
+// The page runs the project's own rules.py, so the demo can't drift from the code.
+let ready;
+function load() {
+  return ready ??= (async () => {
+    const base = 'https://cdn.jsdelivr.net/pyodide/v0.28.3/full/';
+    await new Promise((ok, no) => {
+      const s = document.createElement('script');
+      Object.assign(s, {src: base + 'pyodide.js', integrity: 'sha384-4X7gSPzQ4pHfjTE5aBEPJAQcHu55sciq+NWO3OUOZ3zHSJhn4te9CBjUyRSr+nei', crossOrigin: 'anonymous', onload: ok, onerror: () => no(new Error('download failed'))});
+      document.head.append(s);
+    });
+    const [py, source] = await Promise.all([
+      loadPyodide({indexURL: base}),
+      fetch('rules.py').then(r => { if (!r.ok) throw new Error('rules.py ' + r.status); return r.text(); }),
+    ]);
+    py.FS.writeFile('rules.py', source);
+    return py.runPython('import json, rules\nlambda p, a: json.dumps(rules.check(p, a))');
+  })().catch(e => { ready = null; throw e; });
+}
+$('run').onclick = async () => {
+  $('run').disabled = true;
+  $('status').textContent = ready ? 'Checking…' : 'Loading Python. The first check can take several seconds.';
+  try {
+    const check = await load();
+    const results = JSON.parse(check($('policyIn').value, $('answerIn').value));
+    if (results.length) show($('rules'), results);
+    else $('rules').replaceChildren(el('p', 'soft', 'The answer makes no claim to check.'));
+    $('status').textContent = "Checked in this browser. Your text wasn't sent anywhere.";
+  } catch (e) {
+    console.error(e);
+    $('status').textContent = "Couldn't load the checker. Check your connection and try again.";
+  }
+  $('run').disabled = false;
+};
+}
+</script>
+</body>
+</html>
