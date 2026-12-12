@@ -72,8 +72,20 @@ Claude wrote both the cases and their labels, and no person has reviewed them ye
 python3 evals/run.py                                     # offline rules
 python3 evals/conditions.py                              # dropped conditions
 python3 evals/run.py --model --split dev                 # while changing the prompt
+python3 evals/run.py --model --cases evals/conditions.jsonl
 python3 evals/run.py --model --split held_out --repeat 3 # final number
 ```
+
+The model hasn't been run through the API yet. As an early check, separate Claude agents were given the instructions in `judge.py` without the labels. They judged the 33 `dev` answers and the 80 in [evals/conditions.jsonl](evals/conditions.jsonl).
+
+| Same 113 answers | Agents | Offline rules |
+| --- | --- | --- |
+| Wrong answers approved | 0 of 74 | 10 of 74 |
+| Right answers flagged | 1 of 39 | 30 of 39 |
+
+This is weaker evidence than an API run. The agents judged answers in batches, and Claude wrote the examples as well as judging them. Afterwards, one ambiguous answer was reworded and one label was changed from `unsupported` to `contradicted`. The table shows the results from before those two edits.
+
+Add `--ask-key` to type an API key for one run without storing it.
 
 To use real answers, put a file in the same format in `evals/private/`, with its policies beside it, and pass `--cases evals/private/cases.jsonl`. Git ignores that folder. Remove personal details first, because `--model` sends the text to the API.
 

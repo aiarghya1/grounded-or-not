@@ -32,7 +32,7 @@ def fake_anthropic(client=None):
     module.AuthenticationError = type("AuthenticationError", (module.APIStatusError,), {})
     module.RateLimitError = type("RateLimitError", (module.APIStatusError,), {})
     module.APIConnectionError = type("APIConnectionError", (Exception,), {})
-    module.Anthropic = lambda: client
+    module.Anthropic = mock.Mock(return_value=client)
     return module
 
 
@@ -97,6 +97,14 @@ class EvalCommandTests(unittest.TestCase):
     def run_model(self, check):
         with mock.patch.dict("sys.modules", anthropic=fake_anthropic()), mock.patch("judge.check", check):
             return call(run.main, "--model", "--limit", "3")
+
+    def test_typed_key_is_used_and_never_printed(self):
+        module = fake_anthropic()
+        with mock.patch.dict("sys.modules", anthropic=module), mock.patch("getpass.getpass", return_value="secret"):
+            with mock.patch("judge.check", side_effect=RuntimeError("stop")):
+                status, out, err = call(run.main, "--model", "--ask-key")
+        module.Anthropic.assert_called_once_with(api_key="secret")
+        self.assertNotIn("secret", f"{status}{out}{err}")
 
     def test_first_failure_stops_the_run(self):
         check = mock.Mock(side_effect=RuntimeError("bad key"))
