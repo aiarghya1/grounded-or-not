@@ -200,3 +200,16 @@ class GroundingTests(unittest.TestCase):
     def test_required_condition_must_be_stated(self):
         entry = "Shipping is free. This applies only to members."
         self.assertEqual(missing_required([entry], "Shipping is free."), [entry])
+
+    def test_every_later_condition_must_be_stated(self):
+        policy = "Shipping is free.\n- Members only.\n- Not available in Alaska."
+        self.assert_verdicts([
+            (policy, "Shipping is free. Members only.", ["unsupported", "unsupported"]),
+            (policy, policy, ["supported"] * 3),
+        ])
+
+    def test_question_in_the_policy_limits_its_answer(self):
+        self.assert_verdicts([
+            ("What do Premium members get?\nShipping is free.", "Shipping is free.", ["unsupported"]),
+            ("How much is shipping?\nShipping costs $5.", "Shipping costs $5.", ["supported"]),
+        ])

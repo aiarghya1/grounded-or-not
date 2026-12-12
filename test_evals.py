@@ -1,6 +1,8 @@
 import unittest
 
+from evals.conditions import FRESH, KNOWN, wrongly_approved
 from evals.run import HERE, load, overall, summarise
+from rules import check
 
 
 class EvalTests(unittest.TestCase):
@@ -22,6 +24,18 @@ class EvalTests(unittest.TestCase):
         dev, held_out = load(path, "dev"), load(path, "held_out")
         self.assertEqual(len(dev) + len(held_out), len(load(path, "all")))
         self.assertFalse({c["policy"] for c in dev} & {c["policy"] for c in held_out})
+
+    def test_rules_approve_no_wrong_answer_in_the_set(self):
+        for case in load(HERE / "cases.jsonl", "all"):
+            if case["expected"] != "supported":
+                with self.subTest(case=case["id"]):
+                    got = overall(check(case["policy_text"], case["answer"]))
+                    self.assertNotIn(got, ("supported", "no_claim"))
+
+    def test_dropped_conditions(self):
+        self.assertEqual(wrongly_approved(KNOWN)[0], [])
+        # A measured weakness, not a target. This stops it from getting worse.
+        self.assertLessEqual(len(wrongly_approved(FRESH)[0]), 68)
 
 
 if __name__ == "__main__":
