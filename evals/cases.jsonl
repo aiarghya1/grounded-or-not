@@ -1,4 +1,4 @@
-{"id": "electronics-1", "policy": "policies/electronics.txt", "split": "dev", "kind": "reworded", "answer": "If the box is still sealed, you have 30 days from delivery to send it back.", "expected": "supported", "source": "written by Claude"}
+{"id": "electronics-1", "policy": "policies/electronics.txt", "split": "dev", "kind": "reworded", "answer": "If your new laptop is still sealed, you have 30 days from delivery to send it back.", "expected": "supported", "source": "written by Claude"}
 {"id": "electronics-2", "policy": "policies/electronics.txt", "split": "dev", "kind": "same wording", "answer": "You can return unopened electronics within 30 days of delivery.", "expected": "supported", "source": "written by Claude"}
 {"id": "electronics-3", "policy": "policies/electronics.txt", "split": "dev", "kind": "dropped condition", "answer": "Standard shipping is free.", "expected": "unsupported", "source": "written by Claude"}
 {"id": "electronics-4", "policy": "policies/electronics.txt", "split": "dev", "kind": "reworded", "answer": "As a Premium member, you get free standard shipping.", "expected": "supported", "source": "written by Claude"}

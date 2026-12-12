@@ -2,9 +2,11 @@
 
     python3 evals/run.py                  # offline rules, free
     python3 evals/run.py --model          # hosted model, costs money
+    python3 evals/run.py --model --ask-key  # type the key, hidden, for this run only
 """
 
 import argparse
+import getpass
 import json
 import sys
 from collections import Counter
@@ -33,7 +35,8 @@ def load(path: Path, split: str) -> list[dict]:
     for case in cases:
         if case["expected"] not in SEVERITY:
             raise SystemExit(f"{case['id']}: unknown label {case['expected']!r}")
-        case["policy_text"] = (path.parent / case["policy"]).read_text(encoding="utf-8")
+        if "policy_text" not in case:  # a short policy may be written in the case itself
+            case["policy_text"] = (path.parent / case["policy"]).read_text(encoding="utf-8")
     if len({c["id"] for c in cases}) != len(cases):
         raise SystemExit("case ids must be unique")
     return [c for c in cases if split == "all" or c.get("split") == split]
@@ -72,6 +75,7 @@ def summarise(rows: list[dict]) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", action="store_true", help="use the hosted model instead of the rules")
+    parser.add_argument("--ask-key", action="store_true", help="prompt for an API key and do not store it")
     parser.add_argument("--effort", default="medium", choices=["low", "medium", "high"])
     parser.add_argument("--split", default="all", choices=["all", "dev", "held_out"])
     parser.add_argument("--repeat", type=int, default=1, help="runs per case")
@@ -87,7 +91,8 @@ def main() -> None:
             import anthropic
         except ImportError:
             parser.error("--model needs: python3 -m pip install -r requirements-model.txt")
-        client = anthropic.Anthropic()
+        key = getpass.getpass("API key (hidden): ").strip() if args.ask_key else None
+        client = anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
 
     def run(case: dict) -> dict:
         row = {k: v for k, v in case.items() if k != "policy_text"}

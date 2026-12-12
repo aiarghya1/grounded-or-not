@@ -25,6 +25,11 @@ class EvalTests(unittest.TestCase):
         self.assertEqual(len(dev) + len(held_out), len(load(path, "all")))
         self.assertFalse({c["policy"] for c in dev} & {c["policy"] for c in held_out})
 
+    def test_condition_cases_include_answers_that_are_fine(self):
+        cases = load(HERE / "conditions.jsonl", "all")
+        fine = [c for c in cases if c["expected"] == "supported"]
+        self.assertEqual((len(cases), len(fine)), (80, 25))
+
     def test_rules_approve_no_wrong_answer_in_the_set(self):
         for case in load(HERE / "cases.jsonl", "all"):
             if case["expected"] != "supported":
